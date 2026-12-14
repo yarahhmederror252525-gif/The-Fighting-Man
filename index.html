@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>البطل المقاتل - Dan Style Action Platformer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #12151c;
+      color: #f4f6fb;
+      font-family: Tahoma, Arial, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      background: #1c2230;
+      border: 3px solid #35415c;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 2;
+      font-weight: bold;
+      font-size: 14px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+    .bar-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 19, 28, 0.72);
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .hp-outer {
+      width: 140px;
+      height: 14px;
+      background: #3b161c;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #ff6b6b;
+    }
+    .hp-inner {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #e63946, #ff7b54);
+      transition: width 0.12s linear;
+    }
+    .stats-box {
+      display: flex;
+      gap: 12px;
+      background: rgba(15, 19, 28, 0.72);
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 15, 23, 0.82);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 3;
+    }
+    #overlay h1 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      color: #ffd166;
+    }
+    #overlay p {
+      margin: 0 0 18px;
+      max-width: 520px;
+      line-height: 1.6;
+      color: #dbe2f1;
+    }
+    button.btn {
+      background: #ef476f;
+      color: #fff;
+      border: none;
+      padding: 12px 26px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.btn:hover {
+      background: #ff5c82;
+    }
+    #touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 960px;
+      padding: 10px 14px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .touch-group {
+      display: flex;
+      gap: 10px;
+    }
+    .t-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(34, 43, 62, 0.85);
+      color: #fff;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="hud">
+      <div class="bar-box">
+        <span>الصحة</span>
+        <div class="hp-outer"><div id="hp-bar" class="hp-inner"></div></div>
+      </div>
+      <div class="stats-box">
+        <span id="score-text">النقاط: 0</span>
+        <span id="kunai-text">النجوم: 5</span>
+      </div>
+    </div>
+
+    <canvas id="game" width="960" height="540"></canvas>
+
+    <div id="overlay">
+      <h1 id="overlay-title">البطل المقاتل</h1>
+      <p id="overlay-desc">
+        تحرك بـ <strong>A / D</strong> أو الأسهم، اقفز بـ <strong>W / Space</strong> (قفز مزدوج)، اهجم بـ <strong>J / Z</strong>، وارمِ النجوم بـ <strong>K / X</strong>. اهزم الأعداء والزعيم في نهاية المرحلة!
+      </p>
+      <button id="start-btn" class="btn">ابدأ اللعب</button>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="touch-group">
+      <button class="t-btn" id="btn-left">◀</button>
+      <button class="t-btn" id="btn-right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="t-btn" id="btn-jump">▲</button>
+      <button class="t-btn" id="btn-atk">⚔</button>
+      <button class="t-btn" id="btn-star">✦</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const hpBar = document.getElementById("hp-bar");
+    const scoreText = document.getElementById("score-text");
+    const kunaiText = document.getElementById("kunai-text");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlay-title");
+    const overlayDesc = document.getElementById("overlay-desc");
+    const startBtn = document.getElementById("start-btn");
+
+    const GRAVITY = 0.65;
+    const GROUND_Y = 450;
+    const LEVEL_END_X = 3200;
+
+    let keys = {};
+    let state = "menu"; // menu | playing | won | lost
+    let cameraX = 0;
+    let score = 0;
+
+    const player = {
+      x: 120,
+      y: GROUND_Y - 56,
+      w: 36,
+      h: 56,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      hp: 100,
+      maxHp: 100,
+      jumpsLeft: 2,
+      attackTimer: 0,
+      attackCooldown: 0,
+      starCooldown: 0,
+      kunai: 5,
+      invuln: 0
+    };
+
+    let enemies = [];
+    let projectiles = [];
+    let crates = [];
+    let pickups = [];
+    let bossSpawned = false;
+
+    function resetGame() {
+      score = 0;
+      cameraX = 0;
+      bossSpawned = false;
+      player.x = 120;
+      player.y = GROUND_Y - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.facing = 1;
+      player.hp = player.maxHp;
+      player.jumpsLeft = 2;
+      player.attackTimer = 0;
+      player.attackCooldown = 0;
+      player.starCooldown = 0;
+      player.kunai = 5;
+      player.invuln = 0;
+
+      projectiles = [];
+      pickups = [];
+
+      crates = [
+        { x: 520, y: GROUND_Y - 38, w: 38, h: 38, hp: 20 },
+        { x: 1180, y: GROUND_Y - 38, w: 38, h: 38, hp: 20 },
+        { x: 1950, y: GROUND_Y - 38, w: 38, h: 38, hp: 20 }
+      ];
+
+      enemies = [
+        { x: 680, y: GROUND_Y - 54, w: 36, h: 54, vx: -1.4, hp: 45, maxHp: 45, type: "guard", atkCd: 60 },
+        { x: 1020, y: GROUND_Y - 54, w: 36, h: 54, vx: -1.8, hp: 50, maxHp: 50, type: "guard", atkCd: 50 },
+        { x: 1520, y: GROUND_Y - 52, w: 34, h: 52, vx: -2.6, hp: 40, maxHp: 40, type: "ninja", atkCd: 45 },
+        { x: 2250, y: GROUND_Y - 54, w: 36, h: 54, vx: -2.0, hp: 60, maxHp: 60, type: "guard", atkCd: 45 },
+        { x: 2520, y: GROUND_Y - 52, w: 34, h: 52, vx: -2.8, hp: 45, maxHp: 45, type: "ninja", atkCd: 40 }
+      ];
+
+      updateHud();
+    }
+
+    function spawnBoss() {
+      bossSpawned = true;
+      enemies.push({
+        x: LEVEL_END_X - 180,
+        y: GROUND_Y - 96,
+        w: 72,
+        h: 96,
+        vx: -1.5,
+        hp: 260,
+        maxHp: 260,
+        type: "boss",
+        atkCd: 65
+      });
+    }
+
+    function updateHud() {
+      const pct = Math.max(0, (player.hp / player.maxHp) * 100);
+      hpBar.style.width = pct + "%";
+      scoreText.textContent = "النقاط: " + score;
+      kunaiText.textContent = "النجوم: " + player.kunai;
+    }
+
+    function triggerJump() {
+      if (state !== "playing") return;
+      if (player.jumpsLeft > 0) {
+        player.vy = -12.5;
+        player.jumpsLeft--;
+      }
+    }
+
+    function triggerMelee() {
+      if (state !== "playing") return;
+      if (player.attackCooldown <= 0) {
+        player.attackTimer = 12;
+        player.attackCooldown = 20;
+
+        const reach = 52;
+        const hitX = player.facing === 1 ? player.x + player.w : player.x - reach;
+        const hitY = player.y + 8;
+        const hitW = reach;
+        const hitH = player.h - 12;
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (rectsOverlap(hitX, hitY, hitW, hitH, e.x, e.y, e.w, e.h)) {
+            damageEnemy(i, 25);
+          }
+        }
+
+        for (let i = crates.length - 1; i >= 0; i--) {
+          const c = crates[i];
+          if (rectsOverlap(hitX, hitY, hitW, hitH, c.x, c.y, c.w, c.h)) {
+            c.hp -= 25;
+            if (c.hp <= 0) {
+              spawnCrateDrop(c.x, c.y);
+              crates.splice(i, 1);
+            }
+          }
+        }
+      }
+    }
+
+    function triggerStar() {
+      if (state !== "playing") return;
+      if (player.starCooldown <= 0 && player.kunai > 0) {
+        player.kunai--;
+        player.starCooldown = 22;
+        projectiles.push({
+          x: player.facing === 1 ? player.x + player.w : player.x - 14,
+          y: player.y + 20,
+          w: 14,
+          h: 14,
+          vx: player.facing * 9.5,
+          dmg: 20,
+          fromPlayer: true
+        });
+        updateHud();
+      }
+    }
+
+    function spawnCrateDrop(x, y) {
+      const kind = Math.random() < 0.55 ? "heal" : "kunai";
+      pickups.push({ x: x + 8, y: y + 10, w: 22, h: 22, kind });
+    }
+
+    function damageEnemy(index, dmg) {
+      const e = enemies[index];
+      e.hp -= dmg;
+      e.x += player.facing * 10;
+      if (e.hp <= 0) {
+        score += e.type === "boss" ? 500 : 100;
+        if (Math.random() < 0.45) {
+          pickups.push({
+            x: e.x + 6,
+            y: e.y + e.h - 24,
+            w: 22,
+            h: 22,
+            kind: Math.random() < 0.5 ? "heal" : "kunai"
+          });
+        }
+        enemies.splice(index, 1);
+        updateHud();
+      }
+    }
+
+    function damagePlayer(dmg) {
+      if (player.invuln > 0 || state !== "playing") return;
+      player.hp -= dmg;
+      player.invuln = 35;
+      updateHud();
+      if (player.hp <= 0) {
+        state = "lost";
+        overlayTitle.textContent = "انتهت المحاولة";
+        overlayDesc.textContent = "سقط البطل في المعركة. جمعت " + score + " نقطة.";
+        startBtn.textContent = "إعادة اللعب";
+        overlay.style.display = "flex";
+      }
+    }
+
+    function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    function update() {
+      if (state !== "playing") return;
+
+      const moveLeft = keys["ArrowLeft"] || keys["KeyA"];
+      const moveRight = keys["ArrowRight"] || keys["KeyD"];
+
+      player.vx = 0;
+      if (moveLeft) {
+        player.vx = -4.6;
+        player.facing = -1;
+      }
+      if (moveRight) {
+        player.vx = 4.6;
+        player.facing = 1;
+      }
+
+      player.x += player.vx;
+      player.x = Math.max(20, Math.min(LEVEL_END_X - player.w - 20, player.x));
+
+      player.vy += GRAVITY;
+      player.y += player.vy;
+
+      if (player.y >= GROUND_Y - player.h) {
+        player.y = GROUND_Y - player.h;
+        player.vy = 0;
+        player.jumpsLeft = 2;
+      }
+
+      if (player.attackTimer > 0) player.attackTimer--;
+      if (player.attackCooldown > 0) player.attackCooldown--;
+      if (player.starCooldown > 0) player.starCooldown--;
+      if (player.invuln > 0) player.invuln--;
+
+      const targetCam = player.x - canvas.width * 0.35;
+      cameraX = Math.max(0, Math.min(LEVEL_END_X - canvas.width, targetCam));
+
+      if (!bossSpawned && player.x > LEVEL_END_X - 780) {
+        spawnBoss();
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dist = player.x - e.x;
+        if (Math.abs(dist) < 520) {
+          const dir = dist >= 0 ? 1 : -1;
+          const speed = e.type === "ninja" ? 2.4 : e.type === "boss" ? 1.5 : 1.3;
+          e.x += dir * speed;
+        }
+
+        if (e.atkCd > 0) e.atkCd--;
+        if (rectsOverlap(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+          if (e.atkCd <= 0) {
+            damagePlayer(e.type === "boss" ? 20 : 12);
+            e.atkCd = 55;
+          }
+        }
+      }
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.x += p.vx;
+        if (p.x < cameraX - 60 || p.x > cameraX + canvas.width + 60) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (p.fromPlayer) {
+          let hit = false;
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (rectsOverlap(p.x, p.y, p.w, p.h, e.x, e.y, e.w, e.h)) {
+              damageEnemy(j, p.dmg);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) projectiles.splice(i, 1);
+        }
+      }
+
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        if (rectsOverlap(player.x, player.y, player.w, player.h, pk.x, pk.y, pk.w, pk.h)) {
+          if (pk.kind === "heal") {
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+          } else {
+            player.kunai += 3;
+          }
+          score += 50;
+          pickups.splice(i, 1);
+          updateHud();
+        }
+      }
+
+      if (bossSpawned && !enemies.some(e => e.type === "boss")) {
+        state = "won";
+        overlayTitle.textContent = "أحسنت! فزت بالمرحلة";
+        overlayDesc.textContent = "هزمت الزعيم وحققت " + score + " نقطة!";
+        startBtn.textContent = "العب مرة أخرى";
+        overlay.style.display = "flex";
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // الخلفية والأرضية
+      ctx.fillStyle = "#1d273b";
+      ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+      ctx.fillStyle = "#2b3648";
+      for (let gx = -(cameraX % 120); gx < canvas.width; gx += 120) {
+        ctx.fillRect(gx + 20, 140, 60, 140);
+      }
+
+      ctx.fillStyle = "#3b475e";
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+      ctx.fillStyle = "#56688a";
+      ctx.fillRect(0, GROUND_Y, canvas.width, 6);
+
+      ctx.save();
+      ctx.translate(-cameraX, 0);
+
+      // الصناديق
+      for (const c of crates) {
+        ctx.fillStyle = "#b07d4f";
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.strokeStyle = "#6e4726";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(c.x, c.y, c.w, c.h);
+      }
+
+      // العناصر الملتقطة
+      for (const pk of pickups) {
+        ctx.fillStyle = pk.kind === "heal" ? "#2ec4b6" : "#ffd166";
+        ctx.beginPath();
+        ctx.arc(pk.x + pk.w / 2, pk.y + pk.h / 2, pk.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // الأعداء والزعيم
+      for (const e of enemies) {
+        ctx.fillStyle = e.type === "boss" ? "#9b2226" : e.type === "ninja" ? "#6a4c93" : "#d9534f";
+        ctx.fillRect(e.x, e.y, e.w, e.h);
+
+        // شريط صحة العدو
+        const bw = e.w;
+        ctx.fillStyle = "#222";
+        ctx.fillRect(e.x, e.y - 10, bw, 6);
+        ctx.fillStyle = "#ff595e";
+        ctx.fillRect(e.x, e.y - 10, bw * Math.max(0, e.hp / e.maxHp), 6);
+      }
+
+      // اللاعب
+      if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0)) {
+        ctx.fillStyle = "#4ea8de";
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        // وشاح البطل
+        ctx.fillStyle = "#ef476f";
+        const scarfX = player.facing === 1 ? player.x - 10 : player.x + player.w;
+        ctx.fillRect(scarfX, player.y + 10, 10, 6);
+      }
+
+      // تأثير الهجوم القريب
+      if (player.attackTimer > 0) {
+        ctx.fillStyle = "rgba(255, 209, 102, 0.55)";
+        const reach = 52;
+        const hitX = player.facing === 1 ? player.x + player.w : player.x - reach;
+        ctx.fillRect(hitX, player.y + 10, reach, player.h - 16);
+      }
+
+      // النجوم الطائرة
+      for (const p of projectiles) {
+        ctx.fillStyle = "#ffe66d";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+      }
+
+      ctx.restore();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener("click", () => {
+      resetGame();
+      state = "playing";
+      overlay.style.display = "none";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
+        e.preventDefault();
+        triggerJump();
+      }
+      if (e.code === "KeyJ" || e.code === "KeyZ") {
+        triggerMelee();
+      }
+      if (e.code === "KeyK" || e.code === "KeyX") {
+        triggerStar();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    // أزرار اللمس
+    const bindHold = (id, code) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("touchstart", (e) => { e.preventDefault(); keys[code] = true; });
+      el.addEventListener("touchend", (e) => { e.preventDefault(); keys[code] = false; });
+    };
+    bindHold("btn-left", "ArrowLeft");
+    bindHold("btn-right", "ArrowRight");
+
+    document.getElementById("btn-jump")?.addEventListener("touchstart", (e) => { e.preventDefault(); triggerJump(); });
+    document.getElementById("btn-atk")?.addEventListener("touchstart", (e) => { e.preventDefault(); triggerMelee(); });
+    document.getElementById("btn-star")?.addEventListener("touchstart", (e) => { e.preventDefault(); triggerStar(); });
+
+    resetGame();
+    loop();
+  </script>
+</body>
+  </html>
+      
